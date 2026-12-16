@@ -73,7 +73,198 @@ button {
 <button onclick="exportCSV()">
 Excel用CSV出力
 </button>
+<button onclick="backupData()">
+バックアップ保存
+</button>
 </div>
+<h3>バックアップから復元</h3>
+
+<input type="file"
+       id="backupFile"
+       accept=".json,application/json">
+
+<button onclick="restoreData()">
+バックアップを復元
+</button>
+
+// ==================================
+// バックアップ保存
+// ==================================
+function backupData() {
+
+    const backup = {
+        version: 1,
+        savedAt: new Date().toISOString(),
+        names: names,
+        records: records
+    };
+
+    const json = JSON.stringify(backup, null, 2);
+
+    const blob = new Blob([json], {
+        type: "application/json;charset=utf-8"
+    });
+
+    const url = URL.createObjectURL(blob);
+
+    const a = document.createElement("a");
+
+    const d = new Date();
+
+    const dateText =
+        d.getFullYear() +
+        String(d.getMonth() + 1).padStart(2, "0") +
+        String(d.getDate()).padStart(2, "0");
+
+    a.href = url;
+    a.download = "売買記録バックアップ_" +
+                 dateText + ".json";
+
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+
+    setTimeout(function() {
+        URL.revokeObjectURL(url);
+    }, 30000);
+
+    alert("バックアップファイルを出力しました。保存先を確認してください。");
+}
+
+
+// ==================================
+// バックアップ復元
+// ==================================
+function restoreData() {
+
+    const input = document.getElementById("backupFile");
+
+    if (!input.files || input.files.length === 0) {
+        alert("バックアップファイルを選択してください。");
+        return;
+    }
+
+    const file = input.files[0];
+
+    const reader = new FileReader();
+
+    reader.onload = function(e) {
+
+        let backup;
+
+        try {
+
+            backup = JSON.parse(e.target.result);
+
+            if (
+                backup.version !== 1 ||
+                !Array.isArray(backup.names) ||
+                !Array.isArray(backup.records) ||
+                !backup.names.every(
+                    n => typeof n === "string"
+                ) ||
+                !backup.records.every(r =>
+                    r !== null &&
+                    typeof r === "object" &&
+                    typeof r.date === "string" &&
+                    /^\d{4}-\d{2}-\d{2}$/.test(r.date) &&
+                    typeof r.name === "string" &&
+                    typeof r.trade === "string" &&
+                    typeof r.kg === "number" &&
+                    Number.isFinite(r.kg) &&
+                    r.kg > 0
+                )
+            ) {
+                throw new Error("ファイル形式が正しくありません。");
+            }
+
+        } catch (err) {
+
+            alert("復元できません：" + err.message);
+            return;
+
+        }
+
+        const answer = confirm(
+            "現在の登録データをバックアップで置き換えます。" +
+            "\n現在：" + records.length + "件" +
+            "\n復元：" + backup.records.length + "件" +
+            "\n実行しますか？"
+        );
+
+        if (!answer) return;
+
+        // 復元前の状態を保持
+        const oldNames = names;
+        const oldRecords = records;
+
+        const oldStoredNames =
+            localStorage.getItem(NAMEKEY);
+
+        const oldStoredRecords =
+            localStorage.getItem(KEY);
+
+        try {
+
+            localStorage.setItem(
+                NAMEKEY,
+                JSON.stringify(backup.names)
+            );
+
+            localStorage.setItem(
+                KEY,
+                JSON.stringify(backup.records)
+            );
+
+        } catch (err) {
+
+            // 保存に失敗した場合は元に戻す
+            try {
+                if (oldStoredNames === null) {
+                    localStorage.removeItem(NAMEKEY);
+                } else {
+                    localStorage.setItem(
+                        NAMEKEY, oldStoredNames
+                    );
+                }
+
+                if (oldStoredRecords === null) {
+                    localStorage.removeItem(KEY);
+                } else {
+                    localStorage.setItem(
+                        KEY, oldStoredRecords
+                    );
+                }
+            } catch (rollbackError) {
+                alert(
+                    "保存領域の復旧に失敗しました。" +
+                    "アプリを閉じずにデータを確認してください。"
+                );
+                return;
+            }
+
+            names = oldNames;
+            records = oldRecords;
+
+            alert("保存に失敗しました。復元は中止しました。");
+            return;
+        }
+
+        names = backup.names;
+        records = backup.records;
+
+        showNames();
+        showHistory();
+
+        alert("バックアップを復元しました。");
+    };
+
+    reader.onerror = function() {
+        alert("ファイルを読み込めませんでした。");
+    };
+
+    reader.readAsText(file, "UTF-8");
+}
 
 <script>
 const KEY = "baibaiData";
