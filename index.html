@@ -175,32 +175,65 @@ function showHistory() {
 }
 
 function exportCSV() {
-    let rows = [
-        ["日付","氏名","数量（kg）","売買区分"]
+
+    // 見出し
+    const rows = [
+        ["日付", "氏名", "数量（kg）", "売買区分"]
     ];
 
+    // 登録データ
     records.forEach(r => {
-        rows.push([r.date,r.name,r.kg,r.trade]);
+
+        rows.push([
+            r.date,
+            r.name,
+            r.kg,
+            r.trade
+        ]);
+
     });
 
-    let csv = "\uFEFF" + rows.map(row =>
-        row.map(v =>
-            '"' + String(v).replace(/"/g,'""') + '"'
-        ).join(",")
-    ).join("\n");
+    // CSV用の文字列変換
+    function csvValue(value) {
 
-    let blob = new Blob([csv], {
+        return '"' +
+            String(value)
+                .replace(/\r\n|\r|\n/g, " ")
+                .replace(/"/g, '""') +
+            '"';
+
+    }
+
+    // 行の間には改行を1つだけ挿入
+    const csv = "\uFEFF" +
+        rows.map(row =>
+            row.map(csvValue).join(",")
+        ).join("\n");
+
+    // ファイル作成
+    const blob = new Blob([csv], {
         type: "text/csv;charset=utf-8"
     });
 
-    let url = URL.createObjectURL(blob);
-    let a = document.createElement("a");
+    const url = URL.createObjectURL(blob);
+
+    const a = document.createElement("a");
 
     a.href = url;
-    a.download = "売買記録.csv";
+
+    // 前のCSVと区別するためファイル名を変更
+    a.download = "売買記録_修正版.csv";
+
+    document.body.appendChild(a);
+
     a.click();
 
-    URL.revokeObjectURL(url);
+    a.remove();
+
+    setTimeout(() => {
+        URL.revokeObjectURL(url);
+    }, 30000);
+
 }
 
 showNames();
