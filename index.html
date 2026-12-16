@@ -1,0 +1,211 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport"
+      content="width=device-width,initial-scale=1">
+<title>売買記録アプリ</title>
+
+<style>
+body {
+    font-family: sans-serif;
+    background: #f2f5f8;
+    padding: 15px;
+}
+h1 { text-align: center; }
+.box {
+    background: white;
+    padding: 18px;
+    border-radius: 12px;
+    margin-bottom: 15px;
+}
+input, select, button {
+    width: 100%;
+    padding: 12px;
+    margin: 6px 0 12px;
+    font-size: 18px;
+    box-sizing: border-box;
+}
+button {
+    background: #1769aa;
+    color: white;
+    border: none;
+    border-radius: 8px;
+}
+</style>
+</head>
+
+<body>
+
+<h1>売買記録</h1>
+
+<div class="box">
+<h3>データ登録</h3>
+
+日付
+<input type="date" id="date">
+
+売買区分
+<select id="trade">
+<option value="買">買</option>
+<option value="売">売</option>
+</select>
+
+氏名
+<select id="name"></select>
+
+数量（kg）
+<input type="number" id="kg" step="any">
+
+<button onclick="registerData()">登録する</button>
+</div>
+
+<div class="box">
+<h3>氏名の追加</h3>
+<input id="newName" placeholder="氏名を入力">
+<button onclick="addName()">氏名を追加</button>
+</div>
+
+<div class="box">
+<h3>登録履歴</h3>
+<div id="history"></div>
+
+<button onclick="exportCSV()">
+Excel用CSV出力
+</button>
+</div>
+
+<script>
+const KEY = "baibaiData";
+const NAMEKEY = "baibaiNames";
+
+let records = JSON.parse(
+    localStorage.getItem(KEY) || "[]"
+);
+
+let names = JSON.parse(
+    localStorage.getItem(NAMEKEY) || "[]"
+);
+
+document.getElementById("date").value =
+    new Date().toLocaleDateString("sv-SE");
+
+function showNames() {
+    let s = document.getElementById("name");
+    s.innerHTML = "";
+
+    names.forEach(n => {
+        let o = document.createElement("option");
+        o.value = n;
+        o.textContent = n;
+        s.appendChild(o);
+    });
+}
+
+function addName() {
+    let n = document.getElementById("newName")
+        .value.trim();
+
+    if (!n) {
+        alert("氏名を入力してください");
+        return;
+    }
+
+    if (!names.includes(n)) {
+        names.push(n);
+        localStorage.setItem(
+            NAMEKEY, JSON.stringify(names)
+        );
+    }
+
+    showNames();
+    document.getElementById("newName").value = "";
+    alert("氏名を追加しました");
+}
+
+function registerData() {
+    let date = document.getElementById("date").value;
+    let trade = document.getElementById("trade").value;
+    let name = document.getElementById("name").value;
+    let kgText = document.getElementById("kg").value;
+    let kg = Number(kgText);
+
+    if (!date || !name || !kgText ||
+        !Number.isFinite(kg) || kg <= 0) {
+        alert("入力内容を確認してください");
+        return;
+    }
+
+    records.push({date, name, kg, trade});
+
+    localStorage.setItem(
+        KEY, JSON.stringify(records)
+    );
+
+    document.getElementById("kg").value = "";
+    showHistory();
+    alert("登録しました");
+}
+
+function showHistory() {
+    let h = document.getElementById("history");
+    h.replaceChildren();
+
+    records.forEach((r, i) => {
+        let p = document.createElement("p");
+        p.textContent =
+            `${r.date} / ${r.name} / ` +
+            `${r.kg}kg / ${r.trade} `;
+
+        let b = document.createElement("button");
+        b.textContent = "削除";
+        b.onclick = () => {
+            if (!confirm("削除しますか？")) return;
+
+            records.splice(i, 1);
+            localStorage.setItem(
+                KEY, JSON.stringify(records)
+            );
+            showHistory();
+        };
+
+        p.appendChild(b);
+        h.appendChild(p);
+    });
+}
+
+function exportCSV() {
+    let rows = [
+        ["日付","氏名","数量（kg）","売買区分"]
+    ];
+
+    records.forEach(r => {
+        rows.push([r.date,r.name,r.kg,r.trade]);
+    });
+
+    let csv = "\uFEFF" + rows.map(row =>
+        row.map(v =>
+            '"' + String(v).replace(/"/g,'""') + '"'
+        ).join(",")
+    ).join("\r\n");
+
+    let blob = new Blob([csv], {
+        type: "text/csv;charset=utf-8"
+    });
+
+    let url = URL.createObjectURL(blob);
+    let a = document.createElement("a");
+
+    a.href = url;
+    a.download = "売買記録.csv";
+    a.click();
+
+    URL.revokeObjectURL(url);
+}
+
+showNames();
+showHistory();
+</script>
+
+</body>
+</html>
